@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Hutan Nusantara 3D</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Segoe UI',sans-serif;}
+#c{display:block;width:100%;height:100%;touch-action:none;}
+
+/* HUD */
+#hud{position:fixed;top:0;left:0;right:0;padding:12px 14px 6px;background:linear-gradient(#000c,transparent);pointer-events:none;z-index:10;display:flex;flex-direction:column;gap:6px;}
+.bar-row{display:flex;align-items:center;gap:8px;}
+.bar-icon{font-size:15px;}
+.bar-bg{flex:1;height:11px;background:#ffffff1a;border-radius:6px;overflow:hidden;max-width:180px;border:1px solid #ffffff18;}
+.bar-fill{height:100%;border-radius:6px;transition:width .3s;}
+#hfill{background:linear-gradient(90deg,#c8a020,#f0d060);}
+#hpfill{background:linear-gradient(90deg,#b02020,#f06060);}
+#hud-right{position:fixed;top:12px;right:14px;text-align:right;pointer-events:none;z-index:10;}
+#time-txt{font-size:14px;color:#f0d070;font-weight:700;text-shadow:0 1px 6px #000;}
+#zone-txt{font-size:11px;margin-top:3px;padding:3px 9px;border-radius:5px;background:#1a3a1a99;color:#7bc87e;display:inline-block;border:1px solid #3a7a3a55;}
+
+/* LOG */
+#log{position:fixed;bottom:145px;left:12px;width:210px;max-height:90px;overflow:hidden;pointer-events:none;z-index:10;}
+.log-line{font-size:11px;color:#e8dcc8dd;text-shadow:0 1px 4px #000;line-height:1.6;animation:fadeup 4s forwards;}
+@keyframes fadeup{0%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+
+/* FLASH */
+#flash{position:fixed;inset:0;background:#ff000033;pointer-events:none;z-index:20;opacity:0;transition:opacity .12s;}
+
+/* JOYSTICK */
+#joy-zone{position:fixed;left:0;bottom:0;width:170px;height:170px;z-index:15;touch-action:none;}
+#joy-base{position:absolute;left:18px;bottom:18px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,#ffffff14,#ffffff08);border:2px solid #ffffff2a;box-shadow:0 0 20px #00000066;}
+#joy-knob{position:absolute;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle,#ffffffaa,#ffffff55);border:2px solid #ffffffcc;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 2px 10px #00000088;}
+
+/* RIGHT TOUCH ZONE for camera */
+#cam-zone{position:fixed;right:0;bottom:0;width:calc(100% - 170px);height:100%;z-index:14;touch-action:none;}
+
+/* BUTTONS */
+#btn-area{position:fixed;right:14px;bottom:28px;display:flex;flex-direction:column;gap:12px;z-index:16;}
+.act-btn{width:62px;height:62px;border-radius:50%;border:none;cursor:pointer;font-size:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 15px #0009;touch-action:manipulation;}
+#btn-attack{background:radial-gradient(circle,#c83030,#6a1010);border:2px solid #f06060aa;}
+#btn-eat{background:radial-gradient(circle,#2a8a2a,#0d4a0d);border:2px solid #7bc87eaa;}
+
+/* INVENTORY */
+#inv-panel{position:fixed;bottom:110px;right:82px;display:flex;flex-direction:column;gap:5px;align-items:flex-end;z-index:15;pointer-events:none;}
+.inv-item{display:flex;align-items:center;gap:6px;background:#0d1a0ddd;border:1px solid #2a4a2a;border-radius:22px;padding:5px 11px 5px 7px;font-size:12px;color:#e8dcc8;pointer-events:all;cursor:pointer;transition:border-color .15s,background .15s;backdrop-filter:blur(4px);}
+.inv-item.sel{border-color:#f0d060;background:#2a2a0fdd;box-shadow:0 0 10px #f0d06044;}
+.inv-item-emoji{font-size:17px;}
+.inv-item-name{font-size:11px;color:#a0b8a0;}
+.inv-item-dmg{font-size:10px;color:#f06060;margin-left:2px;}
+
+/* OVERLAYS */
+.ov{position:fixed;inset:0;background:#000000ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:30;padding:24px;}
+.ov h1{font-size:2rem;letter-spacing:3px;text-shadow:0 0 30px currentColor;}
+.ov p{font-size:.85rem;color:#a0b8a0;text-align:center;line-height:1.9;max-width:320px;}
+.ov-btn{padding:13px 40px;background:#1a3a1a;border:1px solid #3a7a3a;border-radius:9px;color:#7bc87e;font-size:1rem;cursor:pointer;letter-spacing:1px;transition:background .2s;}
+.ov-btn:active{background:#2a5a2a;}
+#title-color{color:#7bc87e;}
+#dead-color{color:#c83030;}
+
+/* COMPASS */
+#compass{position:fixed;top:65px;right:14px;width:36px;height:36px;pointer-events:none;z-index:10;opacity:.7;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="bar-row"><span class="bar-icon">🍖</span><div class="bar-bg"><div class="bar-fill" id="hfill" style="width:100%"></div></div></div>
+  <div class="bar-row"><span class="bar-icon">❤️</span><div class="bar-bg"><div class="bar-fill" id="hpfill" style="width:100%"></div></div></div>
+</div>
+<div id="hud-right">
+  <div id="time-txt">☀️ 18:00</div>
+  <div id="zone-txt">🌲 Hutan</div>
+</div>
+<div id="log"></div>
+<div id="flash"></div>
+
+<!-- Joystick kiri -->
+<div id="joy-zone"><div id="joy-base"><div id="joy-knob"></div></div></div>
+<!-- Camera drag zone kanan -->
+<div id="cam-zone"></div>
+
+<div id="btn-area">
+  <button class="act-btn" id="btn-attack">⚔️</button>
+  <button class="act-btn" id="btn-eat">🍌</button>
+</div>
+<div id="inv-panel"></div>
+
+<div class="ov" id="ov-start">
+  <h1 id="title-color">🌿 HUTAN NUSANTARA</h1>
+  <p>Jelajahi hutan angker Nusantara.<br>Cari buah untuk bertahan hidup.<br>Malam hari hadapi <b style="color:#c87878">Pocong · Kuntilanak · Genderuwo</b>.<br>Selamatkan diri ke 🏘️ Desa!</p>
+  <p style="font-size:.75rem;color:#506050">🕹️ Kiri: gerak &nbsp;|&nbsp; 👆 Kanan: putar kamera<br>⚔️ Serang hantu &nbsp;|&nbsp; 🍌 Makan buah</p>
+  <button class="ov-btn" id="btn-start">Mulai ▶</button>
+</div>
+<div class="ov" id="ov-dead" style="display:none">
+  <h1 id="dead-color">💀 GAME OVER</h1>
+  <p id="dead-msg">Perjalananmu berakhir.</p>
+  <button class="ov-btn" id="btn-restart">Coba Lagi</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════
+//  HUTAN NUSANTARA 3D  — Three.js r128
+//  • Camera orbit via right-side drag
+//  • Detailed articulated player character
+// ═══════════════════════════════════════════════════
+
+const GW = ()=>window.innerWidth, GH = ()=>window.innerHeight;
+
+// ── RENDERER ──────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.setSize(GW(),GH());
+
+const scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(0x0a1a0a,0.03);
+
+const camera=new THREE.PerspectiveCamera(60,GW()/GH(),.1,300);
+
+window.addEventListener('resize',()=>{
+  renderer.setSize(GW(),GH());
+  camera.aspect=GW()/GH();
+  camera.updateProjectionMatrix();
+});
+
+// ── CAMERA ORBIT STATE ────────────────────────────
+const cam={
+  yaw: 0,      // horizontal angle around player
+  pitch: 0.35, // vertical angle (radians)
+  dist: 11,
+  pitchMin: 0.1,
+  pitchMax: 1.1,
+};
+
+// ── LIGHTS ────────────────────────────────────────
+const ambient=new THREE.AmbientLight(0x4a7a4a,0.9);
+scene.add(ambient);
+const sun=new THREE.DirectionalLight(0xfff0c0,1.2);
+sun.position.set(30,60,20);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.near=1;sun.shadow.camera.far=200;
+sun.shadow.camera.left=-80;sun.shadow.camera.right=80;
+sun.shadow.camera.top=80;sun.shadow.camera.bottom=-80;
+scene.add(sun);
+const moonLight=new THREE.DirectionalLight(0x8090c0,0);
+moonLight.position.set(-20,40,-10);
+scene.add(moonLight);
+const torchLight=new THREE.PointLight(0xffcc66,0,18);
+scene.add(torchLight);
+
+// ── WORLD ─────────────────────────────────────────
+const WORLD=80;
+let worldObjects=[],villageZones=[];
+
+// Shared geo
+const treeTopGeo=new THREE.ConeGeometry(2.2,5.5,7);
+const treeTrunkGeo=new THREE.CylinderGeometry(.3,.45,2.2,7);
+const postGeo=new THREE.BoxGeometry(.35,2.5,.35);
+const houseBodyGeo=new THREE.BoxGeometry(5,3.5,5);
+const houseRoofGeo=new THREE.ConeGeometry(3.8,2.8,4);
+
+const matGrass=new THREE.MeshLambertMaterial({color:0x2a6028});
+const matWater=new THREE.MeshLambertMaterial({color:0x1a4a6a,transparent:true,opacity:.8});
+const matVilGround=new THREE.MeshLambertMaterial({color:0x7a6030});
+const matTree=new THREE.MeshLambertMaterial({color:0x1a4a18});
+const matTrunk=new THREE.MeshLambertMaterial({color:0x5a3010});
+const matHouse=new THREE.MeshLambertMaterial({color:0xd09050});
+const matRoof=new THREE.MeshLambertMaterial({color:0x8b2020});
+const matPost=new THREE.MeshLambertMaterial({color:0x7a5020});
+
+function buildWorld(){
+  // ground
+  const g=new THREE.Mesh(new THREE.PlaneGeometry(WORLD*2+20,WORLD*2+20),matGrass);
+  g.rotation.x=-Math.PI/2; g.receiveShadow=true; scene.add(g);
+
+  // villages first so trees don't overlap
+  addVillage(55,55,18); addVillage(-55,-50,14);
+
+  // trees
+  for(let i=0;i<220;i++){
+    let x,z;
+    do{x=(Math.random()*2-1)*WORLD*.9;z=(Math.random()*2-1)*WORLD*.9;}
+    while((Math.abs(x)<10&&Math.abs(z)<10)||isInVillage(x,z));
+    const trunk=new THREE.Mesh(treeTrunkGeo,matTrunk);
+    trunk.position.set(x,1.1,z); trunk.castShadow=true; trunk.receiveShadow=true; scene.add(trunk);
+    const top=new THREE.Mesh(treeTopGeo,new THREE.MeshLambertMaterial({color:0x1a4a18+(Math.random()*0x101010|0)}));
+    top.position.set(x,5.5,z); top.castShadow=true; scene.add(top);
+    // second layer
+    const top2=new THREE.Mesh(new THREE.ConeGeometry(1.6,4,7),new THREE.MeshLambertMaterial({color:0x205a20}));
+    top2.position.set(x,7.5,z); scene.add(top2);
+    worldObjects.push({x,z,r:2.0});
+  }
+
+  // grass tufts (decorative)
+  const tGeo=new THREE.ConeGeometry(.12,.4,4);
+  const tMat=new THREE.MeshLambertMaterial({color:0x3a7a30});
+  for(let i=0;i<300;i++){
+    const tx=(Math.random()*2-1)*WORLD*.95, tz=(Math.random()*2-1)*WORLD*.95;
+    const t=new THREE.Mesh(tGeo,tMat);
+    t.position.set(tx,.2,tz); scene.add(t);
+  }
+
+  // water
+  addPool(-30,-20,16,10); addPool(25,15,12,14);
+  // rocks
+  addRocks();
+}
+
+function addPool(cx,cz,w,d){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,.15,d),matWater);
+  m.position.set(cx,.08,cz); scene.add(m);
+  worldObjects.push({x:cx,z:cz,r:Math.max(w,d)/2});
+}
+
+function addRocks(){
+  const rMat=new THREE.MeshLambertMaterial({color:0x607060});
+  for(let i=0;i<40;i++){
+    const rx=(Math.random()*2-1)*WORLD*.85,rz=(Math.random()*2-1)*WORLD*.85;
+    if(isInVillage(rx,rz)) continue;
+    const s=.3+Math.random()*.5;
+    const r=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),rMat);
+    r.position.set(rx,s*.4,rz); r.rotation.set(Math.random(),Math.random(),Math.random()); r.castShadow=true; scene.add(r);
+  }
+}
+
+function addVillage(cx,cz,size){
+  villageZones.push({x:cx,z:cz,r:size});
+  const pad=new THREE.Mesh(new THREE.BoxGeometry(size*2.4,.18,size*2.4),matVilGround);
+  pad.position.set(cx,.09,cz); scene.add(pad);
+  // dirt path cross
+  const pMat=new THREE.MeshLambertMaterial({color:0x9a7040});
+  const ph=new THREE.Mesh(new THREE.BoxGeometry(size*2.4,.19,1.5),pMat);
+  ph.position.set(cx,.09,cz); scene.add(ph);
+  const pv=new THREE.Mesh(new THREE.BoxGeometry(1.5,.19,size*2.4),pMat);
+  pv.position.set(cx,.09,cz); scene.add(pv);
+  // fence
+  for(let a=0;a<12;a++){
+    const ang=a/12*Math.PI*2;
+    const fp=new THREE.Mesh(postGeo,matPost);
+    fp.position.set(cx+Math.cos(ang)*size,1.25,cz+Math.sin(ang)*size); scene.add(fp);
+    // rail between posts
+    const nang=(a+1)/12*Math.PI*2;
+    const mx=cx+(Math.cos(ang)+Math.cos(nang))*.5*size;
+    const mz=cz+(Math.sin(ang)+Math.sin(nang))*.5*size;
+    const railLen=2*Math.PI*size/12;
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(railLen,.12,.12),matPost);
+    rail.position.set(mx,1.5,mz);
+    rail.rotation.y=-(ang+nang)/2+Math.PI/2;
+    scene.add(rail);
+  }
+  // houses
+  const hCount=size>15?4:3;
+  for(let h=0;h<hCount;h++){
+    const ang=h/hCount*Math.PI*2;
+    const hx=cx+Math.cos(ang)*size*.55, hz=cz+Math.sin(ang)*size*.55;
+    addHouse(hx,hz,ang);
+  }
+  // torch poles
+  for(let t=0;t<4;t++){
+    const tang=t/4*Math.PI*2;
+    const tx=cx+Math.cos(tang)*size*.7,tz=cz+Math.sin(tang)*size*.7;
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,3,5),matTrunk);
+    pole.position.set(tx,1.5,tz); scene.add(pole);
+    const flame=new THREE.Mesh(new THREE.SphereGeometry(.15,5,5),new THREE.MeshBasicMaterial({color:0xff8800}));
+    flame.position.set(tx,3.2,tz); scene.add(flame);
+    const tl=new THREE.PointLight(0xffaa44,.6,8);
+    tl.position.set(tx,3,tz); scene.add(tl);
+  }
+}
+
+function addHouse(x,z,rot){
+  const body=new THREE.Mesh(houseBodyGeo,matHouse);
+  body.position.set(x,1.75,z); body.rotation.y=rot; body.castShadow=true; body.receiveShadow=true; scene.add(body);
+  const roof=new THREE.Mesh(houseRoofGeo,matRoof);
+  roof.position.set(x,4.5,z); roof.rotation.y=Math.PI/4+rot; roof.castShadow=true; scene.add(roof);
+  // door
+  const door=new THREE.Mesh(new THREE.BoxGeometry(.9,1.6,.12),new THREE.MeshLambertMaterial({color:0x5a3010}));
+  door.position.set(x+Math.sin(rot)*2.55,1.05,z+Math.cos(rot)*2.55); door.rotation.y=rot; scene.add(door);
+  // window
+  const win=new THREE.Mesh(new THREE.BoxGeometry(.7,.7,.12),new THREE.MeshLambertMaterial({color:0xc8e8f0}));
+  win.position.set(x+Math.sin(rot+.8)*2.45,.7+1.75,z+Math.cos(rot+.8)*2.45); scene.add(win);
+}
+
+function isInVillage(x,z){ return villageZones.some(v=>(x-v.x)**2+(z-v.z)**2<v.r*v.r); }
+
+// ── PLAYER CHARACTER (articulated) ────────────────
+// All parts parented to a group
+const playerGroup=new THREE.Group();
+scene.add(playerGroup);
+
+function makeMat(col,opts={}){ return new THREE.MeshLambertMaterial({color:col,...opts}); }
+
+const skinCol=0xf0c090, shirtCol=0x4a7ac8, pantsCol=0x3a3a5a, shoeCol=0x2a1a0a, hairCol=0x1a0a00;
+
+// Body (torso)
+const torso=new THREE.Mesh(new THREE.BoxGeometry(.55,.7,.35),makeMat(shirtCol));
+torso.position.y=1.3; torso.castShadow=true; playerGroup.add(torso);
+
+// Chest detail stripe
+const stripe=new THREE.Mesh(new THREE.BoxGeometry(.1,.4,.36),makeMat(0x6a9ae8));
+stripe.position.set(0,1.35,.001); playerGroup.add(stripe);
+
+// Hips
+const hips=new THREE.Mesh(new THREE.BoxGeometry(.52,.3,.33),makeMat(pantsCol));
+hips.position.y=.9; playerGroup.add(hips);
+
+// Head
+const head=new THREE.Mesh(new THREE.BoxGeometry(.46,.46,.44),makeMat(skinCol));
+head.position.y=1.93; head.castShadow=true; playerGroup.add(head);
+
+// Hair (top block)
+const hair=new THREE.Mesh(new THREE.BoxGeometry(.48,.2,.46),makeMat(hairCol));
+hair.position.set(0,2.15,-.03); playerGroup.add(hair);
+// Hair side
+const hairS=new THREE.Mesh(new THREE.BoxGeometry(.48,.32,.12),makeMat(hairCol));
+hairS.position.set(0,2.0,-.27); playerGroup.add(hairS);
+
+// Eyes
+const eyeGeo=new THREE.BoxGeometry(.1,.1,.04);
+const eyeMat=makeMat(0x1a1a3a);
+const eyeL=new THREE.Mesh(eyeGeo,eyeMat); eyeL.position.set(-.12,1.96,.22); playerGroup.add(eyeL);
+const eyeR=new THREE.Mesh(eyeGeo,eyeMat); eyeR.position.set(.12,1.96,.22); playerGroup.add(eyeR);
+// Pupils
+const pupilGeo=new THREE.BoxGeometry(.05,.07,.041);
+const pupilMat=makeMat(0x000000);
+const pupL=new THREE.Mesh(pupilGeo,pupilMat); pupL.position.set(-.12,1.94,.222); playerGroup.add(pupL);
+const pupR=new THREE.Mesh(pupilGeo,pupilMat); pupR.position.set(.12,1.94,.222); playerGroup.add(pupR);
+// Mouth
+const mouth=new THREE.Mesh(new THREE.BoxGeometry(.18,.05,.04),makeMat(0xc05050));
+mouth.position.set(0,1.82,.225); playerGroup.add(mouth);
+
+// Nose
+const nose=new THREE.Mesh(new THREE.BoxGeometry(.08,.08,.08),makeMat(0xe0b080));
+nose.position.set(0,1.89,.265); playerGroup.add(nose);
+
+// Neck
+const neck=new THREE.Mesh(new THREE.CylinderGeometry(.12,.14,.18,6),makeMat(skinCol));
+neck.position.y=1.72; playerGroup.add(neck);
+
+// Arms (pivotable)
+const armGeo=new THREE.BoxGeometry(.22,.55,.22);
+const forearmGeo=new THREE.BoxGeometry(.19,.45,.19);
+const handGeo=new THREE.BoxGeometry(.18,.22,.18);
+
+// Left arm group
+const leftArm=new THREE.Group(); leftArm.position.set(-.4,1.55,0); playerGroup.add(leftArm);
+const laUpper=new THREE.Mesh(armGeo,makeMat(shirtCol)); laUpper.position.y=-.27; laUpper.castShadow=true; leftArm.add(laUpper);
+const laFore=new THREE.Group(); laFore.position.y=-.58; leftArm.add(laFore);
+const laForeM=new THREE.Mesh(forearmGeo,makeMat(skinCol)); laForeM.position.y=-.22; laForeM.castShadow=true; laFore.add(laForeM);
+const laHand=new THREE.Mesh(handGeo,makeMat(skinCol)); laHand.position.y=-.55; laFore.add(laHand);
+
+// Right arm group
+const rightArm=new THREE.Group(); rightArm.position.set(.4,1.55,0); playerGroup.add(rightArm);
+const raUpper=new THREE.Mesh(armGeo,makeMat(shirtCol)); raUpper.position.y=-.27; raUpper.castShadow=true; rightArm.add(raUpper);
+const raFore=new THREE.Group(); raFore.position.y=-.58; rightArm.add(raFore);
+const raForeM=new THREE.Mesh(forearmGeo,makeMat(skinCol)); raForeM.position.y=-.22; raForeM.castShadow=true; raFore.add(raForeM);
+const raHand=new THREE.Mesh(handGeo,makeMat(skinCol)); raHand.position.y=-.55; raFore.add(raHand);
+
+// Legs
+const legGeo=new THREE.BoxGeometry(.24,.58,.24);
+const shinGeo=new THREE.BoxGeometry(.22,.5,.22);
+const footGeo=new THREE.BoxGeometry(.26,.14,.36);
+
+const leftLeg=new THREE.Group(); leftLeg.position.set(-.16,.75,0); playerGroup.add(leftLeg);
+const llUpper=new THREE.Mesh(legGeo,makeMat(pantsCol)); llUpper.position.y=-.29; llUpper.castShadow=true; leftLeg.add(llUpper);
+const llShin=new THREE.Group(); llShin.position.y=-.6; leftLeg.add(llShin);
+const llShinM=new THREE.Mesh(shinGeo,makeMat(pantsCol)); llShinM.position.y=-.24; llShin.add(llShinM);
+const llFoot=new THREE.Mesh(footGeo,makeMat(shoeCol)); llFoot.position.set(0,-.55,.07); llShin.add(llFoot);
+
+const rightLeg=new THREE.Group(); rightLeg.position.set(.16,.75,0); playerGroup.add(rightLeg);
+const rlUpper=new THREE.Mesh(legGeo,makeMat(pantsCol)); rlUpper.position.y=-.29; rlUpper.castShadow=true; rightLeg.add(rlUpper);
+const rlShin=new THREE.Group(); rlShin.position.y=-.6; rightLeg.add(rlShin);
+const rlShinM=new THREE.Mesh(shinGeo,makeMat(pantsCol)); rlShinM.position.y=-.24; rlShin.add(rlShinM);
+const rlFoot=new THREE.Mesh(footGeo,makeMat(shoeCol)); rlFoot.position.set(0,-.55,.07); rlShin.add(rlFoot);
+
+// Backpack
+const bp=new THREE.Mesh(new THREE.BoxGeometry(.3,.45,.2),makeMat(0x5a4010));
+bp.position.set(0,1.35,-.27); playerGroup.add(bp);
+const bpFlap=new THREE.Mesh(new THREE.BoxGeometry(.3,.18,.05),makeMat(0x6a5020));
+bpFlap.position.set(0,1.6,-.38); playerGroup.add(bpFlap);
+
+// Torch in right hand
+const torchMesh=new THREE.Mesh(new THREE.CylinderGeometry(.05,.07,.55,5),makeMat(0x6a4010));
+torchMesh.position.set(.22,-0.58,.12); raFore.add(torchMesh);
+const flameMesh=new THREE.Mesh(new THREE.SphereGeometry(.1,6,6),new THREE.MeshBasicMaterial({color:0xff8800}));
+flameMesh.position.set(.22,-0.92,.12); raFore.add(flameMesh);
+
+// Shadow placeholder (base disc)
+const shadowDisc=new THREE.Mesh(new THREE.CircleGeometry(.4,12),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35,depthWrite:false}));
+shadowDisc.rotation.x=-Math.PI/2; shadowDisc.position.y=.02; playerGroup.add(shadowDisc);
+
+const player={x:0,z:0,speed:6,hp:100,maxHp:100,hunger:100,facing:0};
+let walkTime=0;
+
+function updatePlayerMesh(dt,moving){
+  playerGroup.position.set(player.x,0,player.z);
+  playerGroup.rotation.y=-player.facing;
+
+  // Walk animation
+  if(moving){
+    walkTime+=dt*8;
+    const sw=Math.sin(walkTime), cw=Math.cos(walkTime);
+    // Legs swing
+    leftLeg.rotation.x=sw*.5;
+    llShin.rotation.x=Math.max(0,sw*.35);
+    rightLeg.rotation.x=-sw*.5;
+    rlShin.rotation.x=Math.max(0,-sw*.35);
+    // Arms swing opposite
+    leftArm.rotation.x=-sw*.4;
+    rightArm.rotation.x=sw*.4;
+    // Torso slight bob
+    torso.position.y=1.3+Math.abs(cw)*.03;
+    head.position.y=1.93+Math.abs(cw)*.03;
+  } else {
+    // Idle sway
+    walkTime+=dt*.8;
+    const idle=Math.sin(walkTime)*.015;
+    leftLeg.rotation.x*=.85; rightLeg.rotation.x*=.85;
+    llShin.rotation.x*=.85; rlShin.rotation.x*=.85;
+    leftArm.rotation.x*=.85; rightArm.rotation.x*=.85;
+    torso.position.y=1.3+idle;
+    head.position.y=1.93+idle;
+    head.rotation.z=idle*.5;
+  }
+  // Flame flicker
+  const flicker=.9+Math.sin(Date.now()*.015)*.1;
+  flameMesh.scale.setScalar(flicker);
+
+  torchLight.position.set(
+    playerGroup.position.x+Math.sin(player.facing)*.3,
+    1.5,
+    playerGroup.position.z+Math.cos(player.facing)*.3
+  );
+}
+
+// ── FRUITS ────────────────────────────────────────
+const FRUIT_TYPES=[
+  {name:'Pisang',emoji:'🍌',hunger:15,col:0xf0d020},
+  {name:'Kelapa',emoji:'🥥',hunger:20,col:0xf06020},
+  {name:'Durian',emoji:'🍈',hunger:30,col:0x60c020},
+  {name:'Mangga',emoji:'🥭',hunger:18,col:0xf03060},
+  {name:'Rambutan',emoji:'🍒',hunger:10,col:0xc02020},
+];
+const fruitGeo=new THREE.SphereGeometry(.45,8,8);
+let fruits=[];
+
+function spawnFruits(n=45){ for(let i=0;i<n;i++) spawnOneFruit(); }
+function spawnOneFruit(){
+  const ft=FRUIT_TYPES[Math.floor(Math.random()*FRUIT_TYPES.length)];
+  let x,z;
+  do{x=(Math.random()*2-1)*WORLD*.85;z=(Math.random()*2-1)*WORLD*.85;}
+  while(isBlocked(x,z));
+  const mat=new THREE.MeshLambertMaterial({color:ft.col});
+  const mesh=new THREE.Mesh(fruitGeo,mat);
+  mesh.position.set(x,.55,z); mesh.castShadow=true; scene.add(mesh);
+  // stem
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.2,4),matTrunk);
+  stem.position.set(x,.9,z); scene.add(stem);
+  fruits.push({mesh,stem,...ft,id:Math.random()});
+}
+
+// ── WEAPONS / INVENTORY ───────────────────────────
+const WEAPONS=[
+  {id:'bambu', emoji:'🪵',name:'Bambu', dmg:20,range:3.5},
+  {id:'parang',emoji:'🗡️',name:'Parang',dmg:40,range:4.2},
+  {id:'tombak',emoji:'🏹',name:'Tombak',dmg:65,range:6.5},
+  {id:'obor',  emoji:'🔦',name:'Obor',  dmg:35,range:4.8},
+];
+let inventory={}, selectedWpn='parang', invFruits={};
+function initInv(){ inventory={}; WEAPONS.forEach(w=>{inventory[w.id]={...w,count:1};}); selectedWpn='parang'; invFruits={}; renderInv(); }
+function renderInv(){
+  const p=document.getElementById('inv-panel'); p.innerHTML='';
+  WEAPONS.forEach(w=>{
+    const d=document.createElement('div');
+    d.className='inv-item'+(selectedWpn===w.id?' sel':'');
+    d.innerHTML=`<span class="inv-item-emoji">${w.emoji}</span><span class="inv-item-name">${w.name}</span><span class="inv-item-dmg">⚔${w.dmg}</span>`;
+    d.addEventListener('pointerdown',e=>{e.stopPropagation();selectedWpn=w.id;renderInv();addLog(`Senjata: ${w.emoji} ${w.name}`);});
+    p.appendChild(d);
+  });
+  Object.values(invFruits).forEach(f=>{
+    const d=document.createElement('div');
+    d.className='inv-item';
+    d.innerHTML=`<span class="inv-item-emoji">${f.emoji}</span><span class="inv-item-name">${f.name} ×${f.count}</span>`;
+    p.appendChild(d);
+  });
+}
+
+// ── GHOSTS ────────────────────────────────────────
+const GHOST_TYPES=[
+  {name:'Pocong',    emoji:'👻',hp:80, dmg:12,speed:4.5,col:0xddddaa},
+  {name:'Kuntilanak',emoji:'👹',hp:60, dmg:18,speed:6.5,col:0xffaaee},
+  {name:'Genderuwo', emoji:'👾',hp:140,dmg:25,speed:3.5,col:0xaa88ff},
+];
+let ghosts=[],ghostMeshes=[];
+function clearGhosts(){ ghostMeshes.forEach(g=>{scene.remove(g.group);}); ghostMeshes=[]; ghosts=[]; }
+
+function makeGhostMesh(gt,x,z){
+  const g=new THREE.Group(); g.position.set(x,0,z);
+  // body
+  const bodyM=new THREE.Mesh(new THREE.CylinderGeometry(.4,.5,1.8,8),new THREE.MeshLambertMaterial({color:gt.col,transparent:true,opacity:.82}));
+  bodyM.position.y=1.3; g.add(bodyM);
+  // head
+  const headM=new THREE.Mesh(new THREE.SphereGeometry(.45,8,8),new THREE.MeshLambertMaterial({color:gt.col,transparent:true,opacity:.88}));
+  headM.position.y=2.75; g.add(headM);
+  // eyes glow
+  const eyeGM=new THREE.Mesh(new THREE.SphereGeometry(.08,5,5),new THREE.MeshBasicMaterial({color:gt.name==='Kuntilanak'?0xff2222:gt.name==='Genderuwo'?0x8844ff:0xffffff}));
+  eyeGM.position.set(-.15,2.8,.4); g.add(eyeGM);
+  const eyeGM2=eyeGM.clone(); eyeGM2.position.set(.15,2.8,.4); g.add(eyeGM2);
+  // aura glow sphere
+  const aura=new THREE.Mesh(new THREE.SphereGeometry(1.4,8,8),new THREE.MeshBasicMaterial({color:gt.col,transparent:true,opacity:.07,side:THREE.BackSide}));
+  aura.position.y=1.5; g.add(aura);
+  scene.add(g);
+  return g;
+}
+
+function spawnGhosts(){
+  clearGhosts();
+  for(let i=0;i<7;i++){
+    const gt=GHOST_TYPES[Math.floor(Math.random()*GHOST_TYPES.length)];
+    let x,z; do{x=(Math.random()*2-1)*WORLD*.8;z=(Math.random()*2-1)*WORLD*.8;}while((x-player.x)**2+(z-player.z)**2<400);
+    const group=makeGhostMesh(gt,x,z);
+    const gObj={x,z,...gt,hpNow:gt.hp,maxHp:gt.hp,dead:false,attackTimer:0};
+    ghosts.push(gObj); ghostMeshes.push({group,ghost:gObj});
+  }
+}
+
+// ── PARTICLES ─────────────────────────────────────
+const particles=[];
+function spawnParticles(x,y,z,col){
+  const geo=new THREE.SphereGeometry(.09,4,4);
+  for(let i=0;i<10;i++){
+    const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col,transparent:true}));
+    m.position.set(x,y,z); scene.add(m);
+    particles.push({mesh:m,life:.6,vx:(Math.random()-.5)*6,vy:Math.random()*5+2,vz:(Math.random()-.5)*6});
+  }
+}
+
+// ── SLASH EFFECT ──────────────────────────────────
+const slashMesh=new THREE.Mesh(new THREE.RingGeometry(.6,2.2,6,1,0,Math.PI*1.2),new THREE.MeshBasicMaterial({color:0xffd060,side:THREE.DoubleSide,transparent:true,opacity:.85,depthWrite:false}));
+slashMesh.visible=false; scene.add(slashMesh);
+let slashTimer=0;
+
+// ── SKY ───────────────────────────────────────────
+const sky=new THREE.Mesh(new THREE.SphereGeometry(260,16,8),new THREE.MeshBasicMaterial({side:THREE.BackSide,color:0x1a4a8a}));
+scene.add(sky);
+// Stars (dots)
+const starGeo=new THREE.BufferGeometry();
+const starPos=[];
+for(let i=0;i<600;i++){
+  const theta=Math.random()*Math.PI*2, phi=Math.random()*Math.PI*.5;
+  starPos.push(Math.sin(phi)*Math.cos(theta)*240,Math.cos(phi)*240,Math.sin(phi)*Math.sin(theta)*240);
+}
+starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPos,3));
+const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xffffff,size:1.2}));
+stars.visible=false; scene.add(stars);
+
+// ── GAME STATE ────────────────────────────────────
+let gameRunning=false,gameTime=18*60,nightActive=false,lastTS=0,flashT=0;
+const TIME_SPEED=2;
+function isNight(){ const h=Math.floor(gameTime/60)%24; return h>=21||h<6; }
+
+// ── JOYSTICK ──────────────────────────────────────
+const joyZone=document.getElementById('joy-zone');
+const joyKnob=document.getElementById('joy-knob');
+const joyBase=document.getElementById('joy-base');
+let joyActive=false,joyId=-1,joyDx=0,joyDy=0;
+const joyMaxR=38;
+let joyOriginX=0,joyOriginY=0;
+
+joyZone.addEventListener('pointerdown',e=>{
+  joyActive=true; joyId=e.pointerId;
+  const r=joyBase.getBoundingClientRect();
+  joyOriginX=r.left+r.width/2; joyOriginY=r.top+r.height/2;
+  joyZone.setPointerCapture(e.pointerId); moveJoy(e);
+});
+joyZone.addEventListener('pointermove',e=>{ if(e.pointerId===joyId) moveJoy(e); });
+joyZone.addEventListener('pointerup',e=>{ if(e.pointerId===joyId){joyActive=false;joyDx=0;joyDy=0;joyKnob.style.transform='translate(-50%,-50%)';} });
+function moveJoy(e){
+  let dx=e.clientX-joyOriginX, dy=e.clientY-joyOriginY;
+  const len=Math.hypot(dx,dy);
+  if(len>joyMaxR){dx=dx/len*joyMaxR;dy=dy/len*joyMaxR;}
+  joyDx=dx/joyMaxR; joyDy=dy/joyMaxR;
+  joyKnob.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
+}
+
+// ── CAMERA DRAG (right zone) ───────────────────────
+const camZone=document.getElementById('cam-zone');
+let camDragId=-1, camLastX=0, camLastY=0;
+camZone.addEventListener('pointerdown',e=>{
+  camDragId=e.pointerId; camLastX=e.clientX; camLastY=e.clientY;
+  camZone.setPointerCapture(e.pointerId);
+});
+camZone.addEventListener('pointermove',e=>{
+  if(e.pointerId!==camDragId) return;
+  const dx=e.clientX-camLastX, dy=e.clientY-camLastY;
+  cam.yaw  -= dx*0.006;
+  cam.pitch = Math.max(cam.pitchMin,Math.min(cam.pitchMax,cam.pitch+dy*0.005));
+  camLastX=e.clientX; camLastY=e.clientY;
+});
+camZone.addEventListener('pointerup',e=>{ if(e.pointerId===camDragId) camDragId=-1; });
+// Mouse drag too (for desktop testing)
+let mouseDown=false,lastMX=0,lastMY=0;
+document.getElementById('c').addEventListener('mousedown',e=>{
+  if(e.clientX>GW()*.4){mouseDown=true;lastMX=e.clientX;lastMY=e.clientY;}
+});
+document.addEventListener('mousemove',e=>{
+  if(!mouseDown) return;
+  cam.yaw  -= (e.clientX-lastMX)*0.005;
+  cam.pitch = Math.max(cam.pitchMin,Math.min(cam.pitchMax,cam.pitch+(e.clientY-lastMY)*0.004));
+  lastMX=e.clientX;lastMY=e.clientY;
+});
+document.addEventListener('mouseup',()=>mouseDown=false);
+
+// ── BUTTONS ───────────────────────────────────────
+document.getElementById('btn-attack').addEventListener('pointerdown',e=>{e.stopPropagation();doAttack();});
+document.getElementById('btn-eat').addEventListener('pointerdown',e=>{e.stopPropagation();eatFruit();});
+document.getElementById('btn-start').addEventListener('click',startGame);
+document.getElementById('btn-restart').addEventListener('click',startGame);
+
+function eatFruit(){
+  const keys=Object.keys(invFruits);
+  if(!keys.length){addLog('Tidak ada buah di inventori!');return;}
+  const f=invFruits[keys[0]];
+  player.hunger=Math.min(100,player.hunger+f.hunger);
+  addLog(`Makan ${f.emoji} ${f.name} (+${f.hunger} kenyang)`);
+  if(--f.count<=0) delete invFruits[keys[0]];
+  renderInv();
+}
+
+function doAttack(){
+  const wpn=inventory[selectedWpn]; if(!wpn){addLog('Pilih senjata!');return;}
+  // Attack animation: swing right arm
+  rightArm.rotation.x=-1.5;
+  setTimeout(()=>rightArm.rotation.x=0,300);
+  slashMesh.visible=true;
+  slashMesh.position.set(player.x+Math.sin(player.facing-cam.yaw)*2,1.5,player.z+Math.cos(player.facing-cam.yaw)*2);
+  slashMesh.rotation.y=-(player.facing-cam.yaw);
+  slashTimer=.3;
+  let hit=false;
+  ghosts.forEach((g,i)=>{
+    if(g.dead) return;
+    const d=Math.sqrt((player.x-g.x)**2+(player.z-g.z)**2);
+    if(d<=wpn.range+.5){
+      g.hpNow-=wpn.dmg;
+      addLog(`⚔️ ${wpn.emoji} serang ${g.name} (−${wpn.dmg})`);
+      spawnParticles(g.x,2,g.z,0xffdd44); hit=true;
+      if(g.hpNow<=0){
+        g.dead=true; scene.remove(ghostMeshes[i].group);
+        addLog(`✅ ${g.name} dikalahkan!`);
+        setTimeout(()=>{ if(!gameRunning) return;
+          const gt=GHOST_TYPES[Math.floor(Math.random()*GHOST_TYPES.length)];
+          let x,z; do{x=(Math.random()*2-1)*WORLD*.8;z=(Math.random()*2-1)*WORLD*.8;}while((x-player.x)**2+(z-player.z)**2<400);
+          const grp=makeGhostMesh(gt,x,z);
+          const ng={x,z,...gt,hpNow:gt.hp,maxHp:gt.hp,dead:false,attackTimer:0};
+          ghosts[i]=ng; ghostMeshes[i]={group:grp,ghost:ng};
+        },30000);
+      }
+    }
+  });
+  if(!hit) addLog('Tidak ada hantu dalam jangkauan.');
+}
+
+// ── HELPERS ───────────────────────────────────────
+function isBlocked(x,z){ return worldObjects.some(o=>(x-o.x)**2+(z-o.z)**2<o.r*o.r); }
+function addLog(msg){
+  const div=document.getElementById('log');
+  const line=document.createElement('div'); line.className='log-line'; line.textContent=msg;
+  div.appendChild(line); setTimeout(()=>line.remove(),4000);
+  while(div.children.length>8) div.removeChild(div.firstChild);
+}
+
+// ── START ─────────────────────────────────────────
+function startGame(){
+  fruits.forEach(f=>{scene.remove(f.mesh);scene.remove(f.stem);}); fruits=[];
+  clearGhosts();
+  particles.forEach(p=>scene.remove(p.mesh)); particles.length=0;
+  player.x=0;player.z=0;player.hp=100;player.hunger=100;player.facing=0;
+  cam.yaw=0; cam.pitch=0.35;
+  gameTime=18*60; nightActive=false;
+  initInv(); spawnFruits();
+  document.getElementById('ov-start').style.display='none';
+  document.getElementById('ov-dead').style.display='none';
+  gameRunning=true; lastTS=performance.now();
+  addLog('🌿 Selamat datang di Hutan Nusantara!');
+  addLog('Cari buah untuk bertahan hidup.');
+  requestAnimationFrame(loop);
+}
+function gameOver(msg){ gameRunning=false; document.getElementById('dead-msg').textContent=msg; document.getElementById('ov-dead').style.display='flex'; }
+
+// ── LOOP ──────────────────────────────────────────
+function loop(ts){
+  if(!gameRunning) return;
+  const dt=Math.min((ts-lastTS)/1000,.1); lastTS=ts;
+  update(dt); renderer.render(scene,camera);
+  requestAnimationFrame(loop);
+}
+
+// ── UPDATE ────────────────────────────────────────
+function update(dt){
+  gameTime+=TIME_SPEED*dt;
+  if(isNight()&&!nightActive){ nightActive=true; spawnGhosts(); addLog('🌙 Malam tiba! Bersiaplah!'); }
+  if(!isNight()&&nightActive){ nightActive=false; clearGhosts(); addLog('🌅 Pagi tiba.'); spawnFruits(5); }
+
+  // Movement — joystick direction relative to camera yaw
+  let moving=false;
+  if(joyActive&&(Math.abs(joyDx)>.05||Math.abs(joyDy)>.05)){
+    moving=true;
+    // rotate input by camera yaw
+    const cy=Math.cos(cam.yaw), sy=Math.sin(cam.yaw);
+    const wx=joyDx*cy + joyDy*sy;
+    const wz=joyDy*cy - joyDx*sy;
+    const len=Math.hypot(wx,wz);
+    const nx=player.x+(wx/len)*player.speed*dt;
+    const nz=player.z+(wz/len)*player.speed*dt;
+    player.facing=Math.atan2(wx/len,wz/len);
+    if(!isBlocked(nx,player.z)&&Math.abs(nx)<WORLD) player.x=nx;
+    if(!isBlocked(player.x,nz)&&Math.abs(nz)<WORLD) player.z=nz;
+  }
+  updatePlayerMesh(dt,moving);
+
+  // Fruits
+  for(let i=fruits.length-1;i>=0;i--){
+    const f=fruits[i];
+    f.mesh.position.y=.55+Math.sin(Date.now()*.002+i)*.1;
+    f.mesh.rotation.y+=dt*.8;
+    f.stem.position.copy(f.mesh.position); f.stem.position.y+=.38;
+    if((player.x-f.mesh.position.x)**2+(player.z-f.mesh.position.z)**2<3){
+      scene.remove(f.mesh); scene.remove(f.stem); fruits.splice(i,1);
+      if(!invFruits[f.name]) invFruits[f.name]={...f,count:0};
+      invFruits[f.name].count++;
+      addLog(`🍃 Ambil ${f.emoji} ${f.name}`);
+      renderInv();
+      setTimeout(()=>{ if(gameRunning) spawnOneFruit(); },20000);
+    }
+  }
+
+  // Hunger
+  const inVil=isInVillage(player.x,player.z);
+  player.hunger-=0.55*dt*(inVil?.2:1)*2;
+  player.hunger=Math.max(0,player.hunger);
+  if(player.hunger<=0){ player.hp-=4*dt; player.hp=Math.max(0,player.hp); }
+
+  // Ghosts
+  ghosts.forEach((g,i)=>{
+    if(g.dead) return;
+    const gm=ghostMeshes[i];
+    const dx=player.x-g.x, dz=player.z-g.z;
+    const d=Math.sqrt(dx*dx+dz*dz);
+    if(d<90&&isNight()){
+      const spd=g.speed; const ang=Math.atan2(dx,dz);
+      if(!inVil){ g.x+=Math.sin(ang)*spd*dt; g.z+=Math.cos(ang)*spd*dt; }
+    }
+    if(isInVillage(g.x,g.z)){ g.x=player.x+(Math.random()-.5)*25; g.z=player.z+(Math.random()-.5)*25; }
+    const float=Math.sin(Date.now()*.003+i)*.2;
+    gm.group.position.set(g.x,float,g.z);
+    gm.group.rotation.y=Math.atan2(player.x-g.x,player.z-g.z);
+    // eerie scale pulse
+    const sc=1+Math.sin(Date.now()*.004+i*1.3)*.04;
+    gm.group.scale.setScalar(sc);
+    g.attackTimer-=dt;
+    if(d<2&&g.attackTimer<=0&&!inVil){
+      g.attackTimer=1.8; player.hp=Math.max(0,player.hp-g.dmg);
+      addLog(`💀 ${g.name} menyerangmu! (−${g.dmg} HP)`); flashT=.3;
+    }
+  });
+
+  // Particles
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i]; p.life-=dt;
+    p.mesh.position.x+=p.vx*dt; p.mesh.position.y+=p.vy*dt; p.mesh.position.z+=p.vz*dt;
+    p.vy-=9.8*dt; p.mesh.material.opacity=Math.max(0,p.life/.6);
+    if(p.life<=0){ scene.remove(p.mesh); particles.splice(i,1); }
+  }
+
+  slashTimer-=dt; if(slashTimer<=0) slashMesh.visible=false;
+  flashT-=dt; document.getElementById('flash').style.opacity=flashT>0?'1':'0';
+
+  // ── CAMERA ──────────────────────────────────────
+  // Position camera based on yaw+pitch orbit around player
+  const cx=player.x+Math.sin(cam.yaw)*Math.cos(cam.pitch)*cam.dist;
+  const cy=Math.sin(cam.pitch)*cam.dist+1;
+  const cz=player.z+Math.cos(cam.yaw)*Math.cos(cam.pitch)*cam.dist;
+  camera.position.x+=(cx-camera.position.x)*dt*7;
+  camera.position.y+=(cy-camera.position.y)*dt*5;
+  camera.position.z+=(cz-camera.position.z)*dt*7;
+  camera.lookAt(player.x,1.6,player.z);
+
+  // Lighting
+  const night=isNight();
+  torchLight.intensity=night?2.8:0;
+  stars.visible=night;
+  scene.fog.color.setHex(night?0x020408:0x0a1a0a);
+  scene.fog.density=night?.07:.03;
+  sky.material.color.setHex(night?0x020510:0x1a4a8a);
+  ambient.color.setHex(night?0x1a2a4a:0x4a7a4a);
+  ambient.intensity=night?.35:.9;
+  sun.intensity=night?.04:1.2;
+  moonLight.intensity=night?.55:0;
+
+  if(fruits.length<20) spawnOneFruit();
+
+  // HUD
+  document.getElementById('hfill').style.width=player.hunger+'%';
+  document.getElementById('hpfill').style.width=player.hp+'%';
+  const hh=Math.floor(gameTime/60)%24,mm=Math.floor(gameTime%60);
+  document.getElementById('time-txt').textContent=(night?'🌙':'☀️')+' '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+  const zEl=document.getElementById('zone-txt');
+  if(inVil){zEl.textContent='🏘️ Desa (Aman)';zEl.style.background='#1a3a1a99';zEl.style.color='#7bc87e';zEl.style.borderColor='#3a7a3a55';}
+  else if(night){zEl.textContent='🌲 Hutan (Bahaya)';zEl.style.background='#3a1a1a99';zEl.style.color='#c87878';zEl.style.borderColor='#7a3a3a55';}
+  else{zEl.textContent='🌲 Hutan';zEl.style.background='#1a3a1a99';zEl.style.color='#7bc87e';zEl.style.borderColor='#3a7a3a55';}
+
+  if(player.hp<=0) gameOver('Nyawamu habis. Hantu mengalahkanmu di kegelapan…');
+}
+
+// ── BUILD ──────────────────────────────────────────
+buildWorld();
+</script>
+</body>
+</html>
